@@ -1,13 +1,15 @@
-# DSH for VS Code 🐳
+# DSH for Cursor 🐳
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![GitHub stars](https://img.shields.io/github/stars/Jillson1/dsh-for-vscode?style=social)](https://github.com/Jillson1/dsh-for-vscode)
+[![GitHub stars](https://img.shields.io/github/stars/Jillson1/dsh-for-cursor?style=social)](https://github.com/Jillson1/dsh-for-cursor)
 [![DSH Plugin](https://img.shields.io/badge/DSH%20Plugin-dsh--plugin-4D6BFE)](https://github.com/topics/dsh-plugin)
 [![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A51.91-blue)](https://code.visualstudio.com/)
 
 **English** | [中文](README.zh.md)
 
-Use the [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) web UI right inside VS Code: click a sidebar icon to embed DSH, which auto-starts (or reuses) the `dsh web` service — code and AI interface side by side, no more switching between terminal, browser, and IDE.
+Use the [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) web UI inside Cursor: the DSH page opens as an **editor panel** in the right editor group (not the side bar, which Cursor reserves for its own AI panel), and auto-starts (or reuses) the `dsh web` service — code and AI interface side by side, no more switching between terminal, browser, and IDE.
+
+> This is the Cursor-tailored fork of [dsh-for-vscode](https://github.com/Jillson1/dsh-for-vscode). It keeps the full file-jump and Add to DSH features, and adds a `dsh.editorPanel` setting to open DSH in the editor group instead of the side bar.
 
 ## 📸 Screenshot
 

@@ -4,11 +4,15 @@
 // 纯逻辑（selectionRangeText）可与测试桩直接验证。
 import * as vscode from 'vscode';
 import { t } from './i18n';
-import type { DshPanelProvider } from './panel/provider';
 
-/** Add to DSH 的注入目标：左右两个面板 provider（按可见优先选取） */
+/** 任一能接收"注入 composer"的目标（侧边栏 provider 或编辑器面板都实现此接口） */
+export interface ComposerInjector {
+  injectComposer(text: string): boolean;
+}
+
+/** Add to DSH 的注入目标：一组可注入的容器，按顺序尝试（优先可见者） */
 export interface AddToDshTargets {
-  providers: [DshPanelProvider, DshPanelProvider];
+  injectors: ComposerInjector[];
 }
 
 /**
@@ -41,9 +45,8 @@ export async function addSelectionToDsh(targets: AddToDshTargets): Promise<void>
 
 /** 选一个可见面板投递；都不可见则提示先打开面板。返回是否成功投递。 */
 export function dispatch(targets: AddToDshTargets, text: string): boolean {
-  const [primary, secondary] = targets.providers;
-  // injectComposer 内部已判定 view.visible；可见优先选主面板，其次右侧面板
-  const ok = primary.injectComposer(text) || secondary.injectComposer(text);
+  // 依次尝试每个注入目标（injectComposer 内部判定可见性），取第一个成功者
+  const ok = targets.injectors.some((inj) => inj.injectComposer(text));
   if (!ok) {
     void vscode.window.showWarningMessage(t('addToDsh.notReady'));
     return false;
@@ -51,3 +54,4 @@ export function dispatch(targets: AddToDshTargets, text: string): boolean {
   void vscode.window.showInformationMessage(t('addToDsh.injected'));
   return true;
 }
+

@@ -18,6 +18,8 @@ export interface RawDshConfig {
   silenceWarning?: boolean;
   /** dsh 可执行文件绝对路径（空串 = 用 PATH 里的 dsh） */
   executablePath?: string;
+  /** 是否用编辑器区面板（dsh.editorPanel）：Cursor 等右侧侧边栏被占用的宿主用 true */
+  editorPanel?: boolean;
 }
 
 /** 规范化后的配置（均有合法默认值） */
@@ -35,6 +37,8 @@ export interface DshConfig {
   silenceWarning: boolean;
   /** dsh 可执行文件绝对路径（空串 = 用 PATH 里的 dsh） */
   executablePath: string;
+  /** 是否用编辑器区面板（dsh.editorPanel）：Cursor 等右侧侧边栏被占用的宿主用 true */
+  editorPanel: boolean;
 }
 
 /** 默认配置 */
@@ -48,6 +52,7 @@ export const DEFAULTS: DshConfig = {
   workspaceRootIndex: 0,
   silenceWarning: false,
   executablePath: '',
+  editorPanel: false,
 };
 
 /** 安全边界：仅允许回环地址 */
@@ -114,10 +119,13 @@ export function normalizeConfig(raw: RawDshConfig): { config: DshConfig; errors:
   // executablePath：非字符串静默回退默认 ''；空字符串合法（表示用 PATH 里的 dsh）
   const executablePath = typeof raw.executablePath === 'string' ? raw.executablePath : DEFAULTS.executablePath;
 
+  // editorPanel：布尔设置沿用 autoStart 的缺省处理模式
+  const editorPanel = typeof raw.editorPanel === 'boolean' ? raw.editorPanel : DEFAULTS.editorPanel;
+
   return {
     config: {
       host, port, autoStart, stopOnExit, extraArgs, bridgeEnabled, workspaceRootIndex,
-      silenceWarning, executablePath,
+      silenceWarning, executablePath, editorPanel,
     },
     errors,
   };
@@ -136,5 +144,6 @@ export function readConfig(): { config: DshConfig; errors: string[] } {
     workspaceRootIndex: ws.get<number>('workspaceRootIndex'),
     silenceWarning: ws.get<boolean>('bridge.silenceWarning'),
     executablePath: ws.get<string>('executablePath'),
+    editorPanel: ws.get<boolean>('editorPanel'),
   });
 }

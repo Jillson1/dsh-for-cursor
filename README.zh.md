@@ -1,13 +1,15 @@
-# DSH for VS Code 🐳
+# DSH for Cursor 🐳
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![GitHub stars](https://img.shields.io/github/stars/Jillson1/dsh-for-vscode?style=social)](https://github.com/Jillson1/dsh-for-vscode)
+[![GitHub stars](https://img.shields.io/github/stars/Jillson1/dsh-for-cursor?style=social)](https://github.com/Jillson1/dsh-for-cursor)
 [![DSH 社区插件](https://img.shields.io/badge/DSH%20Plugin-dsh--plugin-4D6BFE)](https://github.com/topics/dsh-plugin)
 [![VS Code](https://img.shields.io/badge/VS%20Code-%E2%89%A51.91-blue)](https://code.visualstudio.com/)
 
 **中文** | [English](README.md)
 
-在 VS Code 中直接使用 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的网页界面：点击侧边栏图标即可内嵌打开 DSH，自动启动/复用 `dsh web` 服务，代码与 AI 界面同屏，无需再切换终端和浏览器。
+在 Cursor 中直接使用 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai/deepseek-harness) 的网页界面：DSH 页面以**编辑器区面板**（右侧编辑组）打开，而非侧边栏（Cursor 的右侧栏留给了它自己的 AI 面板）；自动启动/复用 `dsh web` 服务，代码与 AI 界面同屏，无需再切换终端和浏览器。
+
+> 本仓库是 [dsh-for-vscode](https://github.com/Jillson1/dsh-for-vscode) 的 Cursor 适配版。保留完整的文件跳转与 Add to DSH 能力，并新增 `dsh.editorPanel` 设置，让 DSH 以编辑器区面板而非侧边栏打开。
 
 ## 📸 界面截图
 

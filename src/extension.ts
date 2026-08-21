@@ -11,7 +11,8 @@ import { ServiceManager, type ManagerOptions } from './service/manager';
 import { DshPanelProvider } from './panel/provider';
 import { StatusBarController } from './statusbar';
 import { resolveWorkspaceRoot } from './workspaceRoot';
-import { addFileToDsh, addSelectionToDsh, type AddToDshTargets } from './addToDsh';
+import { addFileToDsh, addSelectionToDsh, type AddToDshTargets, type ComposerInjector } from './addToDsh';
+import { openEditorPanel } from './panel/editor';
 import {
   installBridge,
   uninstallBridge,
@@ -334,6 +335,42 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   new StatusBarController(manager);
 
+  // —— 编辑器区面板（editor group）：Cursor 等右侧侧边栏被占用的宿主 ——
+  // 用 dsh.editorPanel 配置切换：true 时 DSH 面板以独立编辑器标签打开在右侧，
+  // 而非占用侧边栏容器（避免与 Cursor 自身面板冲突）。
+  let editorHandle: { panel: vscode.WebviewPanel; injectComposer: (text: string) => boolean } | null = null;
+  let editorAlive = false;
+
+  /** 打开（或聚焦已打开的）编辑器区 DSH 面板 */
+  function openInEditor(): void {
+    if (editorHandle && editorAlive) {
+      // 已存在：聚焦到当前编辑器组
+      editorHandle.panel.reveal(vscode.ViewColumn.Beside, true);
+      return;
+    }
+    editorHandle = openEditorPanel({
+      manager: manager as ServiceManager,
+      onFirstOpen: onPanelFirstOpen,
+      onBridgeAck,
+      workspaceRoot: workspaceRootGetter,
+      bridgeEnabled: bridgeEnabledGetter,
+    });
+    editorAlive = true;
+    // 面板关闭后清引用，下次重新创建
+    editorHandle.panel.onDidDispose(() => {
+      editorAlive = false;
+      editorHandle = null;
+    });
+  }
+
+  /** Add to DSH 的注入目标：editor 面板存在优先，否则回退两个侧边栏 provider */
+  function addToDshInjectors(): ComposerInjector[] {
+    const injectors: ComposerInjector[] = [];
+    if (editorHandle && editorAlive) injectors.push(editorHandle);
+    injectors.push(panelPrimary, panelSecondary);
+    return injectors;
+  }
+
   // 服务就绪后启动握手超时（若面板已打开）
   manager.onChange((s) => {
     if (s.state === 'ready') {
@@ -364,13 +401,15 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('dsh.addFileToDsh', (uri?: vscode.Uri) => {
       const target = uri ?? vscode.window.activeTextEditor?.document.uri;
       if (!target) return;
-      const targets: AddToDshTargets = { providers: [panelPrimary, panelSecondary] };
+      const targets: AddToDshTargets = { injectors: addToDshInjectors() };
       void addFileToDsh(target, targets);
     }),
     vscode.commands.registerCommand('dsh.addSelectionToDsh', () => {
-      const targets: AddToDshTargets = { providers: [panelPrimary, panelSecondary] };
+      const targets: AddToDshTargets = { injectors: addToDshInjectors() };
       void addSelectionToDsh(targets);
     }),
+    // —— 在编辑器区打开 DSH（Cursor 等右侧侧边栏被占用的宿主） ——
+    vscode.commands.registerCommand('dsh.openInEditor', () => openInEditor()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dsh')) onConfigChanged();
     }),
@@ -381,8 +420,12 @@ export function activate(context: vscode.ExtensionContext): void {
   scheduleEvaluation();
 }
 
-/** 打开面板：聚焦视图（VS Code 自动打开视图所在的侧边栏，左/右皆可） */
+/** 打开面板：editorPanel 配置开启时走编辑器区面板，否则聚焦侧边栏视图 */
 async function openPanel(): Promise<void> {
+  if (readConfig().config.editorPanel) {
+    await vscode.commands.executeCommand('dsh.openInEditor');
+    return;
+  }
   await vscode.commands.executeCommand('dsh.panel.focus');
 }
 
@@ -421,8 +464,12 @@ async function showSecondaryGuideOnce(context: vscode.ExtensionContext): Promise
   void context.globalState.update(KEY, true);
 }
 
-/** 在辅助侧边栏打开：新版 VS Code（≥1.91）直接聚焦右侧视图；旧版回退聚焦+引导 */
+/** 在辅助侧边栏打开：editorPanel 配置开启时走编辑器区面板；新版 VS Code（≥1.91）直接聚焦右侧视图；旧版回退聚焦+引导 */
 async function openSecondary(context: vscode.ExtensionContext): Promise<void> {
+  if (readConfig().config.editorPanel) {
+    await vscode.commands.executeCommand('dsh.openInEditor');
+    return;
+  }
   const cmds = await vscode.commands.getCommands(true);
   // 视图声明在 package.json 里，VS Code 会自动生成 <viewId>.focus 命令；
   // 存在即说明当前版本支持辅助侧边栏容器（≥1.91）

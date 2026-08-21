@@ -1,9 +1,8 @@
 // test/addToDsh.test.ts — Add to DSH 命令的纯逻辑单元测试
-// 覆盖 selectionRangeText 的行号拼接规则（1-based）与 dispatch 的面板可见性选择。
+// 覆盖 selectionRangeText 的行号拼接规则（1-based）与 dispatch 的注入目标选择。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { selectionRangeText, dispatch, type AddToDshTargets } from '../src/addToDsh';
-import type { DshPanelProvider } from '../src/panel/provider';
+import { selectionRangeText, dispatch, type AddToDshTargets, type ComposerInjector } from '../src/addToDsh';
 
 /** 最小 TextDocument 桩（selectionRangeText 只用 uri.fsPath） */
 function doc(path: string): { uri: { fsPath: string } } {
@@ -15,10 +14,19 @@ function sel(startLine: number, endLine: number): { start: { line: number }; end
   return { start: { line: startLine }, end: { line: endLine } };
 }
 
-/** 用注入替身构造 targets（primary/secondary 的 injectComposer 行为可配） */
-function targets(p: boolean, s: boolean): AddToDshTargets {
-  const mk = (ok: boolean): DshPanelProvider => ({ injectComposer: () => ok } as unknown as DshPanelProvider);
-  return { providers: [mk(p), mk(s)] };
+/** 构造一个可配行为的注入目标桩 */
+function inj(ok: boolean, called?: () => void): ComposerInjector {
+  return {
+    injectComposer: (text: string) => {
+      called?.();
+      return ok;
+    },
+  };
+}
+
+/** 用注入替身构造 targets（按顺序注入，行为可配） */
+function targets(oks: boolean[]): AddToDshTargets {
+  return { injectors: oks.map((ok) => inj(ok)) };
 }
 
 test('selectionRangeText 单行选区 → @路径（无行号）', () => {
@@ -38,29 +46,49 @@ test('selectionRangeText 反向选区（光标在上）仍取最小-最大', () 
   assert.equal(text, '@C:\\proj\\b.ts:150-156');
 });
 
-test('dispatch 主面板可见 → 只投递主面板并返回 true', () => {
-  let primaryCalled = false;
-  let secondaryCalled = false;
-  const primary = { injectComposer: () => { primaryCalled = true; return true; } } as unknown as DshPanelProvider;
-  const secondary = { injectComposer: () => { secondaryCalled = true; return false; } } as unknown as DshPanelProvider;
-  const ok = dispatch({ providers: [primary, secondary] }, '@x');
+test('dispatch 首个目标可见 → 只投递它并返回 true', () => {
+  let firstCalled = false;
+  let secondCalled = false;
+  const ok = dispatch(
+    { injectors: [inj(true, () => { firstCalled = true; }), inj(false, () => { secondCalled = true; })] },
+    '@x',
+  );
   assert.equal(ok, true);
-  assert.equal(primaryCalled, true);
-  assert.equal(secondaryCalled, false); // 主面板已成功，不再试副面板
+  assert.equal(firstCalled, true);
+  assert.equal(secondCalled, false); // 首个已成功，不再尝试后续
 });
 
-test('dispatch 主面板不可见、副面板可见 → 投递副面板', () => {
-  let primaryCalled = false;
-  let secondaryCalled = false;
-  const primary = { injectComposer: () => { primaryCalled = true; return false; } } as unknown as DshPanelProvider;
-  const secondary = { injectComposer: () => { secondaryCalled = true; return true; } } as unknown as DshPanelProvider;
-  const ok = dispatch({ providers: [primary, secondary] }, '@x');
+test('dispatch 首个不可见、第二个可见 → 投递第二个', () => {
+  let firstCalled = false;
+  let secondCalled = false;
+  const ok = dispatch(
+    { injectors: [inj(false, () => { firstCalled = true; }), inj(true, () => { secondCalled = true; })] },
+    '@x',
+  );
   assert.equal(ok, true);
-  assert.equal(primaryCalled, true);
-  assert.equal(secondaryCalled, true);
+  assert.equal(firstCalled, true);
+  assert.equal(secondCalled, true);
 });
 
-test('dispatch 两面板都不可见 → 返回 false（调用方提示未就绪）', () => {
-  const ok = dispatch(targets(false, false), '@x');
+test('dispatch 全部不可见 → 返回 false（调用方提示未就绪）', () => {
+  const ok = dispatch(targets([false, false]), '@x');
   assert.equal(ok, false);
+});
+
+test('dispatch editor 面板优先于侧边栏（注入目标顺序由调用方决定）', () => {
+  // 模拟 editor 面板在前、侧边栏在后：editor 可见则只走 editor
+  let editorCalled = false;
+  let sidebarCalled = false;
+  const ok = dispatch(
+    {
+      injectors: [
+        inj(true, () => { editorCalled = true; }),
+        inj(true, () => { sidebarCalled = true; }),
+      ],
+    },
+    '@x',
+  );
+  assert.equal(ok, true);
+  assert.equal(editorCalled, true);
+  assert.equal(sidebarCalled, false);
 });
